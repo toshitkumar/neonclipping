@@ -415,6 +415,8 @@
         '<label>Words to censor<input type="text" data-key="censor_words" maxlength="1000" placeholder="Separate words with commas" value="' + esc(st.censor_words) + '"></label>' +
         '<h4>Heading</h4><label class="ed-chk"><input type="checkbox" data-key="hook_enabled"' + (st.hook_enabled ? ' checked' : '') + '> Opening heading</label>' +
         '<input type="text" data-key="hook" maxlength="65" value="' + esc(st.hook) + '" placeholder="Opening line" class="ed-text">' +
+        '<div class="ed-row"><button type="button" class="mini-btn" id="ed-score-hook">Score hook</button><button type="button" class="mini-btn" id="ed-lint-title">Lint title</button><button type="button" class="mini-btn" id="ed-deadair">Find dead air</button></div>' +
+        '<small class="muted" id="ed-yt-out"></small>' +
         '<div class="ed-row">' + HOOKS.map(([k, n]) => chip('data-hook="' + k + '"', n, st.hook_style === k)).join('') + '</div>' +
         '<h4>Camera look</h4><div class="ed-row">' + LOOKS.map(([n, b, c, s, k]) => chip('data-look="' + [b, c, s, k].join(',') + '"', n, st.cam_brightness === b && st.cam_contrast === c && st.cam_saturation === s && st.cam_clarity === k)).join('') + '</div>';
     }
@@ -522,6 +524,23 @@
     const f = e.target.closest('#ed-fixask [data-fix]'); if (f) { fixAnswer(f.dataset.fix); return; }
     const rm = e.target.closest('[data-glrm]'); if (rm) { try { gloss = (await req('/glossary/remove', { from: rm.dataset.glrm })).words; } catch (x) { } drawGloss(); return; }
     if (e.target.closest('#ed-gl-add')) { const fr = $('ed-gl-from'), to = $('ed-gl-to'); if (fr.value.trim() && to.value.trim() && await saveGloss(fr.value.trim(), to.value.trim())) { fr.value = ''; to.value = ''; } }
+    if (e.target.closest('#ed-score-hook')) {
+      const out = $('ed-yt-out'); if (!out) return;
+      try { const r = await req('/yt/hook-score', { text: st.hook || '' }); out.textContent = 'Hook: ' + r.verdict + '/100 (' + r.band + ') · ' + r.formula + ' · ' + r.tip; } catch (err) { out.textContent = err.message; }
+    }
+    if (e.target.closest('#ed-lint-title')) {
+      const out = $('ed-yt-out'); if (!out) return;
+      const t = (info && info.settings && info.settings.title) || st.hook || '';
+      try { const r = await req('/yt/title-lint', { title: t, thumb: st.hook || '' }); out.textContent = 'Title: ' + r.score + '/100 (' + r.chars + ' chars) · ' + (r.issues[0] ? r.issues[0][1] : 'Looks good!'); } catch (err) { out.textContent = err.message; }
+    }
+    if (e.target.closest('#ed-deadair')) {
+      const out = $('ed-yt-out'); if (!out) return;
+      try {
+        const words = rel(st.pieces).map(w => ({ start: w.start, end: w.end, text: w.text }));
+        const r = await req('/yt/deadair', { words });
+        out.textContent = r.cuts.length ? (r.cuts.length + ' cuts (' + r.removed.toFixed(1) + 's): ' + r.cuts.slice(0, 3).map(c => c.kind + ' @ ' + c.start.toFixed(1) + 's').join(', ')) : 'No dead air or filler found.';
+      } catch (err) { out.textContent = err.message; }
+    }
   });
   setTimeout(loadGloss, 0);
 

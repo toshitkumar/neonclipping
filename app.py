@@ -1048,6 +1048,7 @@ import campaigns;campaigns.attach(app,DATA)
 import youtube_feed;youtube_feed.attach(app,DATA)
 glossary.attach(app,DATA)
 hooks.attach(app)
+import yt_tools;yt_tools.attach(app)
 import transcripts
 transcripts.attach(app,DATA,state,probe,transcribe)
 import vision
