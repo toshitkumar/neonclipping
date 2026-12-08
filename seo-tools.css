@@ -163,3 +163,16 @@
   color: rgba(255, 255, 255, 0.7);
   line-height: 1.4;
 }
+
+.side-seo-link {
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.side-seo-link small {
+  opacity: 0.65;
+  font-size: 0.72rem;
+}
+
