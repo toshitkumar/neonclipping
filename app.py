@@ -80,7 +80,7 @@ def cover_image(id:str):
  return FileResponse(path,media_type='image/jpeg')
 @app.get('/assets/{name}')
 def assets(name:str):
- if name not in ('app.js','style.css','extras.js','transcripts.js','vision.js','report.js','studio.js','composer.js','composer.css','sidebar.js','library.js','right-bar.js','right-bar.css','editor.js','editor.css','capdraw.js','modes.js','modes.css','campaigns.js','campaigns.css','youtube-feed.js','youtube-feed.css'):raise HTTPException(404)
+ if name not in ('app.js','style.css','extras.js','transcripts.js','vision.js','report.js','studio.js','composer.js','composer.css','sidebar.js','library.js','right-bar.js','right-bar.css','editor.js','editor.css','capdraw.js','modes.js','modes.css','campaigns.js','campaigns.css','youtube-feed.js','youtube-feed.css','seo-tools.js','seo-tools.css'):raise HTTPException(404)
  return FileResponse(ROOT/name)
 @app.get('/text/{id}/{kind}')
 def text_file(id:str,kind:str):
@@ -692,6 +692,16 @@ def start_make(b, previous=None):
     done.append({'flags':flags_,'caption_fixes':c.get('caption_fixes',0),'hashtags':c.get('hashtags') or [],'description':c.get('description',''),'punch_words':c.get('highlight_words') or [],'parts':c.get('parts') or {},'viral':min(99,c['score']),'axes':axes(c.get('features') or {}),'file':ej,'start':c['start'],'end':c['end'],'title':c.get('title') or 'Clip %d'%(i+1),'hook':c.get('hook',''),'score':c['score'],'reason':c.get('reason',''),'review_reason':c.get('review_reason',''),
                  'error':r.get('error'),'srt':r.get('srt'),'visual_review':c.get('visual_review')})
     if r.get('status')=='done':
+     try:
+      import seo_tools
+      save(job,{'stage':f'Checking 5 SEO tools & ranking titles {i+1}/{len(found)}'})
+      seo_data=seo_tools.enrich_clip(done[-1],words=body.get('words'),source_title=title,geo='IN')
+      if output_record.is_file():
+       rec_=json.loads(output_record.read_text(encoding='utf-8'))
+       rec_.setdefault('settings',{})['seo']=seo_data
+       output_record.write_text(json.dumps(rec_),encoding='utf-8')
+     except Exception:
+      pass
      completed[str(i)]=done[-1]
      persist()
      automation.notify(DATA,done[-1])
@@ -1049,6 +1059,7 @@ import youtube_feed;youtube_feed.attach(app,DATA)
 glossary.attach(app,DATA)
 hooks.attach(app)
 import yt_tools;yt_tools.attach(app)
+import seo_tools;seo_tools.attach(app,DATA)
 import transcripts
 transcripts.attach(app,DATA,state,probe,transcribe)
 import vision
