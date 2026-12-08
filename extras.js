@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const STYLE_KEYS = ['template', 'tpl_name', 'tpl_handle', 'bg_mode', 'bg_color', 'bg_color2', 'bg_image', 'bg_dim', 'bg_blur', 'padding', 'radius',
     'watermark_image', 'watermark_pos', 'watermark_size', 'watermark_opacity', 'credit', 'outro_text', 'outro_seconds',
-    'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim', 'sub_icon', 'sub_pos', 'sub_size', 'sub_title', 'sub_label',
+    'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim', 'sub_icon', 'sub_size',
     'caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words','hook_duration','hook_background','hook_enabled','fade_inout','hook_style','cam_contrast','cam_brightness','cam_saturation','cam_clarity'];
   const BRAND_KEYS=['caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words'];
   const assets = { bg_image: '', watermark_image: '', music: '' };
@@ -20,10 +20,8 @@
       outro_seconds: Number($('st-outro-sec').value), music: assets.music, music_volume: Number($('st-music-vol').value) / 100,
       music_peak: Number($('st-music-peak').value) / 100, music_riser: Number($('st-music-riser').value),
       caption_anim: $('caption-anim') ? $('caption-anim').value : 'highlight',
-      sub_icon: !!($('st-sub') && $('st-sub').checked), sub_pos: $('st-sub-pos') ? $('st-sub-pos').value : 'bc',
-      sub_size: $('st-sub-size') ? Number($('st-sub-size').value) : 100,
-      sub_title: $('st-sub-title') ? $('st-sub-title').value.trim() : '',
-      sub_label: $('st-sub-label') ? $('st-sub-label').value.trim() : ''
+      sub_icon: !!($('st-sub') && $('st-sub').checked),
+      sub_size: $('st-sub-size') ? Number($('st-sub-size').value) : 100
     };
     return v;
   }
