@@ -17,10 +17,16 @@ from pathlib import Path
 
 KEYS = ('template', 'tpl_name', 'tpl_handle', 'bg_mode', 'bg_color', 'bg_color2', 'bg_image', 'bg_dim', 'bg_blur', 'padding', 'radius',
         'watermark_image', 'watermark_pos', 'watermark_size', 'watermark_opacity', 'credit', 'outro_text', 'outro_seconds',
-        'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim')
+        'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim', 'sub_icon', 'sub_pos', 'sub_size', 'sub_title', 'sub_label')
 TEMPLATES = ('none', 'x_light', 'x_dark', 'tiktok_hook', 'breaking_news')
 BG_MODES = ('blur', 'color', 'gradient', 'image')
 WM_POS = ('tl', 'tr', 'bl', 'br')
+SUB_POS = ('bc', 'mc', 'tc', 'bl', 'br')      # animated subscribe button: bottom / middle / top centre, bottom-left / right
+SUB_CYCLE = 5.0                               # seconds per loop: pulse -> cursor click -> SUBSCRIBED + bell ring -> back to red
+
+
+def flag(value):
+    return value is True or value == 1 or str(value).strip().lower() in ('1', 'true', 'on', 'yes')
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 ASSET_KINDS = {'image': ('.png', '.jpg', '.jpeg', '.webp'), 'audio': ('.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac')}
 
@@ -137,7 +143,8 @@ class Plan:
 
     @property
     def active(self):
-        return any((self.template != 'none', self.bg_mode, self.padding > 0, self.watermark, self.music, self.credit, self.outro_text))
+        return any((self.template != 'none', self.bg_mode, self.padding > 0, self.watermark, self.music, self.credit, self.outro_text,
+                    getattr(self, 'sub_icon', False)))
 
     # ---- video graph
     def graph(self, base_graph, src, width, height, duration):
@@ -283,7 +290,128 @@ class Plan:
                       f'{rrect(0, 0, x1 - x0, h, h / 2)}{{\\p0}}')
             ev.append(f'Dialogue: 5,{stamp(t0)},{stamp(duration + 1)},Main,,0,0,0,,{{\\an5\\fs{round(54 * s)}\\b1\\bord0\\shad0\\c&H00FFFFFF&'
                       f'\\move({W + (x1 - x0) // 2},{y + h // 2},{(x0 + x1) // 2},{y + h // 2},0,350)}}{self.outro_text}')
+        if getattr(self, 'sub_icon', False):
+            ev += self._subscribe_events(duration)
         return styles, ev
+
+    # ---- animated subscribe button (drawn with ASS shapes, so no image file is needed)
+    def _subscribe_events(self, duration):
+        """A YouTube-style SUBSCRIBE banner + bell + mouse pointer that loops for the whole clip:
+        optional channel card (sub_title / sub_label) + red pill pulses, cursor slides in and clicks,
+        it turns into a grey SUBSCRIBED pill while the bell rings, then resets."""
+        W, H = self.width, self.height
+        k = self.s * self.sub_size / 100.0
+        sub_title = text_field(getattr(self, 'sub_title', ''), 32, 'subscribe title')
+        sub_label = text_field(getattr(self, 'sub_label', ''), 40, 'subscribe label')
+        has_card = bool(sub_title or sub_label)
+
+        c = 64 * k                                    # cursor drawing box (tip at 0,0)
+        C = lambda pts: ' '.join(f'{round(a * c, 1)} {round(b * c, 1)}' for a, b in pts)
+        cursor = f'm 0 0 l {C([(0, .82), (.22, .63), (.36, .96), (.5, .9), (.37, .58), (.62, .58)])} l 0 0'
+        RED, GREY, WHITE, DARK, CARD, MUTED = '&H3300FF&', '&H383838&', '&H00FFFFFF&', '&H0F0F0F&', '&H181414&', '&HCCCCCC&'
+
+        def ev(layer, t0, t1, tags, body, drawing=True):
+            if t1 <= t0:
+                return None
+            d = ('\\p1', '{\\p0}') if drawing else ('', '')
+            return f'Dialogue: {layer},{stamp(t0)},{stamp(t1)},Main,,0,0,0,,{{{tags}{d[0]}}}{body}{d[1]}'
+
+        def at(x, y, an=5):
+            return f'\\an{an}\\pos({round(x)},{round(y)})'
+
+        sc = lambda a, b, v: f'\\t({a},{b},\\fscx{v}\\fscy{v})'
+
+        if has_card:
+            cw = min(W * .92, 880 * k)
+            ch = 132 * k
+            pw, ph = 240 * k, 74 * k
+            br = 37 * k
+            gap = 14 * k
+            m = W * .04
+            pos = self.sub_pos
+            gx = {'bl': m + cw / 2, 'br': W - m - cw / 2}.get(pos, W / 2)
+            gy = {'tc': H * .22, 'mc': H * .62}.get(pos, H * .85)
+            card_shape = rrect(0, 0, cw, ch, ch / 2)
+            av_r = 44 * k
+            av_x = gx - cw / 2 + 24 * k + av_r
+            tx_x = av_x + av_r + 18 * k
+            bx = gx + cw / 2 - 22 * k - br
+            by = gy
+            px = bx - br - gap - pw / 2
+            py = gy
+            fs = round(31 * k)
+            fs_sub = round(29 * k)
+            u = 44 * k
+        else:
+            pw, ph = 400 * k, 104 * k
+            br = 52 * k
+            gap = 18 * k
+            total = pw + gap + 2 * br
+            m = W * .055
+            pos = self.sub_pos
+            gx = {'bl': m + total / 2, 'br': W - m - total / 2}.get(pos, W / 2)
+            gy = {'tc': H * .22, 'mc': H * .62}.get(pos, H * .85)
+            px, py = gx - total / 2 + pw / 2, gy
+            bx, by = gx + total / 2 - br, gy
+            fs = round(50 * k)
+            fs_sub = round(fs * .9)
+            u = 60 * k
+
+        pill = rrect(0, 0, pw, ph, ph / 2)
+        circ = circle_path(br, br, br)
+        P = lambda pts: ' '.join(f'{round(a * u, 1)} {round(b * u, 1)}' for a, b in pts)
+        bell = (f'm {P([(.5, .04)])} b {P([(.68, .04), (.80, .18), (.80, .38)])} l {P([(.80, .62), (.94, .78), (.06, .78), (.20, .62), (.20, .38)])} '
+                f'b {P([(.20, .18), (.32, .04), (.5, .04)])} m {P([(.38, .84)])} l {P([(.62, .84)])} b {P([(.62, .93), (.56, .98), (.5, .98)])} '
+                f'b {P([(.44, .98), (.38, .93), (.38, .84)])}')
+        org = f'\\org({round(bx)},{round(by - .45 * u)})'
+
+        out = []
+        end = duration + 1
+        if has_card:
+            av_circ = circle_path(av_r, av_r, av_r)
+            init = (sub_title or sub_label or 'S')[:1].upper()
+            out.append(ev(7, 0.0, end, at(gx, gy) + '\\bord2\\3c&H404040&\\shad6\\4c&H000000&\\4a&H60&\\1a&H18&\\c' + CARD, card_shape))
+            out.append(ev(8, 0.0, end, at(av_x, gy) + '\\bord0\\shad0\\c' + RED, av_circ))
+            out.append(ev(9, 0.0, end, at(av_x, gy) + f'\\fnArial\\b1\\fs{round(42 * k)}\\bord0\\shad0\\c{WHITE}', init, False))
+            if sub_title and sub_label:
+                out.append(ev(9, 0.0, end, at(tx_x, gy - 17 * k, 4) + f'\\fnArial\\b1\\fs{round(34 * k)}\\bord0\\shad0\\c{WHITE}', sub_title, False))
+                out.append(ev(9, 0.0, end, at(tx_x, gy + 19 * k, 4) + f'\\fnArial\\b0\\fs{round(23 * k)}\\bord0\\shad0\\c{MUTED}', sub_label, False))
+            else:
+                only = sub_title or sub_label
+                out.append(ev(9, 0.0, end, at(tx_x, gy, 4) + f'\\fnArial\\b1\\fs{round(32 * k)}\\bord0\\shad0\\c{WHITE}', only, False))
+
+        c0 = 0.0
+        while c0 < max(duration, .1):
+            first = c0 == 0.0
+            if first:
+                pulse = '\\fscx0\\fscy0' + sc(0, 220, 112) + sc(220, 380, 100) + sc(700, 950, 107) + sc(950, 1200, 100)
+            else:
+                pulse = sc(100, 350, 107) + sc(350, 600, 100) + sc(900, 1150, 107) + sc(1150, 1400, 100)
+            click = sc(2200, 2300, 90) + sc(2300, 2400, 100)
+            r0, r1 = c0, min(c0 + 2.4, end)            # red, pulsing, gets clicked
+            g0, g1 = c0 + 2.4, min(c0 + 4.4, end)      # subscribed + bell ring
+            i0, i1 = c0 + 4.4, min(c0 + SUB_CYCLE, end)  # red again, still
+            base = '\\bord0\\shad4\\4c&H000000&\\4a&H90&'
+            txt = f'\\fnArial\\b1\\fs{fs}\\bord0\\shad2\\4c&H000000&\\4a&H80&\\c{WHITE}'
+            out += [
+                ev(8, r0, r1, at(px, py) + base + f'\\c{RED}' + pulse + click, pill),
+                ev(9, r0, r1, at(px, py) + txt + pulse + click, 'SUBSCRIBE', False),
+                ev(8, r0, r1, at(bx, by) + base + f'\\c{WHITE}' + (('\\fscx0\\fscy0' + sc(120, 340, 100)) if first else ''), circ),
+                ev(9, r0, r1, at(bx, by) + f'\\bord0\\shad0\\c{DARK}' + (('\\fscx0\\fscy0' + sc(120, 340, 100)) if first else ''), bell),
+                ev(10, c0 + 1.3, min(c0 + 2.9, end), f'\\an7\\move({round(px + 180 * k)},{round(py + 220 * k)},{round(px + 42 * k)},{round(py + 10 * k)},0,800)'
+                   f'\\bord{max(1, round(3 * k))}\\3c&H000000&\\shad2\\4a&H80&\\c{WHITE}\\fad(150,300)' + sc(850, 950, 80) + sc(950, 1050, 100), cursor),
+                ev(8, g0, g1, at(px, py) + base + f'\\c{GREY}\\fscx92\\fscy92' + sc(0, 150, 100), pill),
+                ev(9, g0, g1, at(px, py) + txt.replace(f'\\fs{fs}', f'\\fs{fs_sub}') + '\\fscx92\\fscy92' + sc(0, 150, 100), 'SUBSCRIBED', False),
+                ev(8, g0, g1, at(bx, by) + base + f'\\c{RED}', circ),
+                ev(9, g0, g1, at(bx, by) + org + f'\\bord0\\shad0\\c{WHITE}\\t(0,100,\\frz22)\\t(100,200,\\frz-22)\\t(200,300,\\frz16)'
+                   f'\\t(300,400,\\frz-16)\\t(400,500,\\frz8)\\t(500,600,\\frz0)\\t(1000,1100,\\frz14)\\t(1100,1200,\\frz-14)\\t(1200,1300,\\frz0)', bell),
+                ev(8, i0, i1, at(px, py) + base + f'\\c{RED}', pill),
+                ev(9, i0, i1, at(px, py) + txt, 'SUBSCRIBE', False),
+                ev(8, i0, i1, at(bx, by) + base + f'\\c{WHITE}', circ),
+                ev(9, i0, i1, at(bx, by) + f'\\bord0\\shad0\\c{DARK}', bell),
+            ]
+            c0 += SUB_CYCLE
+        return [e for e in out if e]
 
     def _template_events(self):
         tg, s, W, H = self.tg, self.s, self.width, self.height
@@ -364,9 +492,15 @@ def plan(body, data):
         music_volume=number(body.get('music_volume'), 0.15, 0, 1, 'Music volume'), music_peak=number(body.get('music_peak'), 0.85, 0, 1, 'Peak volume'),
         music_riser=number(body.get('music_riser'), 4, 1, 15, 'Riser length'),
         tpl_name=body.get('tpl_name'), tpl_handle=body.get('tpl_handle'), hook=body.get('hook', ''),
+        sub_icon=flag(body.get('sub_icon')), sub_pos=str(body.get('sub_pos') or 'bc'),
+        sub_size=number(body.get('sub_size'), 100, 50, 180, 'Subscribe button size'),
+        sub_title=text_field(body.get('sub_title'), 32, 'subscribe title'),
+        sub_label=text_field(body.get('sub_label'), 40, 'subscribe label'),
     )
     if spec['watermark_pos'] not in WM_POS:
         raise ValueError('Watermark position must be tl, tr, bl or br.')
+    if spec['sub_pos'] not in SUB_POS:
+        raise ValueError('Subscribe button position must be bc, mc, tc, bl or br.')
     for key, field, kind in (('bg_image', 'bg_image', 'image'), ('watermark', 'watermark_image', 'image'), ('music', 'music', 'audio')):
         if body.get(field):
             p = asset_path(data, body.get(field), kind)

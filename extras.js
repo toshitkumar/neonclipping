@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const STYLE_KEYS = ['template', 'tpl_name', 'tpl_handle', 'bg_mode', 'bg_color', 'bg_color2', 'bg_image', 'bg_dim', 'bg_blur', 'padding', 'radius',
     'watermark_image', 'watermark_pos', 'watermark_size', 'watermark_opacity', 'credit', 'outro_text', 'outro_seconds',
-    'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim',
+    'music', 'music_volume', 'music_peak', 'music_riser', 'caption_anim', 'sub_icon', 'sub_pos', 'sub_size', 'sub_title', 'sub_label',
     'caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words','hook_duration','hook_background','hook_enabled','fade_inout','hook_style','cam_contrast','cam_brightness','cam_saturation','cam_clarity'];
   const BRAND_KEYS=['caption_font','caption_size','caption_color','caption_active','caption_outline','caption_max_words'];
   const assets = { bg_image: '', watermark_image: '', music: '' };
@@ -19,7 +19,11 @@
       watermark_opacity: Number($('st-wm-opacity').value) / 100, credit: $('st-credit').value.trim(), outro_text: $('st-outro').value.trim(),
       outro_seconds: Number($('st-outro-sec').value), music: assets.music, music_volume: Number($('st-music-vol').value) / 100,
       music_peak: Number($('st-music-peak').value) / 100, music_riser: Number($('st-music-riser').value),
-      caption_anim: $('caption-anim') ? $('caption-anim').value : 'highlight'
+      caption_anim: $('caption-anim') ? $('caption-anim').value : 'highlight',
+      sub_icon: !!($('st-sub') && $('st-sub').checked), sub_pos: $('st-sub-pos') ? $('st-sub-pos').value : 'bc',
+      sub_size: $('st-sub-size') ? Number($('st-sub-size').value) : 100,
+      sub_title: $('st-sub-title') ? $('st-sub-title').value.trim() : '',
+      sub_label: $('st-sub-label') ? $('st-sub-label').value.trim() : ''
     };
     return v;
   }
@@ -34,6 +38,7 @@
     if (v.outro_text) { o.outro_text = v.outro_text; o.outro_seconds = v.outro_seconds; }
     if (v.music) { o.music = v.music; o.music_volume = v.music_volume; o.music_peak = v.music_peak; o.music_riser = v.music_riser; }
     if (v.caption_anim && v.caption_anim !== 'highlight') o.caption_anim = v.caption_anim;
+    if (v.sub_icon) { o.sub_icon = true; o.sub_pos = v.sub_pos; o.sub_size = v.sub_size; if (v.sub_title) o.sub_title = v.sub_title; if (v.sub_label) o.sub_label = v.sub_label; }
     for(const key of BRAND_KEYS){const value=$('brand-'+key)?.value;if(value)o[key]=['caption_size','caption_max_words'].includes(key)?Number(value):value;}
     o.hook_duration=Number($('hook-duration')?.value||8);o.hook_background=$('hook-background')?.checked!==false;o.hook_enabled=$('hook-enabled')?.checked!==false;o.fade_inout=!!$('fade-inout')?.checked;o.hook_style=$('hook-style')?.value||'impact';['contrast','brightness','saturation','clarity'].forEach(k=>{const el=$('cam-'+k);if(el)o['cam_'+k]=Number(el.value);});
     return o;
@@ -61,6 +66,11 @@
     setRange('st-music-peak', 'st-mp-o', Math.round((s.music_peak === undefined ? .85 : s.music_peak) * 100));
     $('st-music-riser').value = s.music_riser || 4;
     if ($('caption-anim')) $('caption-anim').value = s.caption_anim || 'highlight';
+    if ($('st-sub')) $('st-sub').checked = s.sub_icon === true || s.sub_icon === 'true' || s.sub_icon === 1;
+    if ($('st-sub-title')) $('st-sub-title').value = s.sub_title === undefined ? 'Toshit Gamerz' : s.sub_title;
+    if ($('st-sub-label')) $('st-sub-label').value = s.sub_label === undefined ? 'Subscribe @TechwithToshit' : s.sub_label;
+    if ($('st-sub-pos')) $('st-sub-pos').value = s.sub_pos || 'bc';
+    if ($('st-sub-size')) setRange('st-sub-size', 'st-sub-size-o', s.sub_size || 100);
     for(const key of BRAND_KEYS){if($('brand-'+key))$('brand-'+key).value=s[key]||'';}
     if($('hook-duration'))$('hook-duration').value=s.hook_duration||8;
     if($('hook-background'))$('hook-background').checked=s.hook_background!==false;
@@ -85,7 +95,7 @@
   hook('st-bg-file', e => { const f = e.target.files[0]; if (f) { uploadAsset(f, 'image', $('st-bg-name'), 'bg_image'); if ($('st-bg-mode').value === 'none') $('st-bg-mode').value = 'image'; } });
   hook('st-wm-file', e => { const f = e.target.files[0]; if (f) uploadAsset(f, 'image', $('st-wm-name'), 'watermark_image'); });
   hook('st-music-file', e => { const f = e.target.files[0]; if (f) uploadAsset(f, 'audio', $('st-music-name'), 'music'); });
-  [['st-padding', 'st-padding-o', 1], ['st-radius', 'st-radius-o', 1], ['st-bg-dim', 'st-dim-o', 1], ['st-wm-size', 'st-wm-size-o', 1], ['st-wm-opacity', 'st-wm-op-o', 1], ['st-music-vol', 'st-mv-o', 1], ['st-music-peak', 'st-mp-o', 1]]
+  [['st-padding', 'st-padding-o', 1], ['st-radius', 'st-radius-o', 1], ['st-bg-dim', 'st-dim-o', 1], ['st-wm-size', 'st-wm-size-o', 1], ['st-wm-opacity', 'st-wm-op-o', 1], ['st-music-vol', 'st-mv-o', 1], ['st-music-peak', 'st-mp-o', 1], ['st-sub-size', 'st-sub-size-o', 1]]
     .forEach(([i, o]) => { const el = $(i); if (el) el.addEventListener('input', () => { $(o).textContent = el.value; }); });
   if ($('st-reset')) $('st-reset').onclick = () => loadStyleFields({});
 

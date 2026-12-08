@@ -55,6 +55,13 @@
 <label>Outro seconds<input id="st-outro-sec" type="number" min="1.5" max="8" step=".5" value="3"></label>
 </div>
 <div class="controls">
+<label class="check"><input id="st-sub" type="checkbox" checked> 🔔 Animated Subscribe button (poore short par)</label>
+<label>Channel name<input id="st-sub-title" type="text" maxlength="32" value="Toshit Gamerz" placeholder="Toshit Gamerz"></label>
+<label>Subscribe text<input id="st-sub-label" type="text" maxlength="40" value="Subscribe @TechwithToshit" placeholder="Subscribe @TechwithToshit"></label>
+<label>Subscribe position<select id="st-sub-pos"><option value="bc">Bottom-centre</option><option value="mc">Middle (above captions)</option><option value="tc">Top-centre</option><option value="bl">Bottom-left</option><option value="br">Bottom-right</option></select></label>
+<label><span>Subscribe size <output id="st-sub-size-o">100</output>%</span><input id="st-sub-size" type="range" min="50" max="180" value="100"></label>
+</div>
+<div class="controls">
 <label class="upload">↑ Music track<input id="st-music-file" type="file" accept="audio/*" hidden></label><span class="muted" id="st-music-name">no music</span>
 <label><span>Volume <output id="st-mv-o">15</output>%</span><input id="st-music-vol" type="range" min="0" max="100" value="15"></label>
 <label><span>Peak volume <output id="st-mp-o">85</output>%</span><input id="st-music-peak" type="range" min="0" max="100" value="85"></label>

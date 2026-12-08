@@ -15,6 +15,10 @@ if %errorlevel%==0 (
 )
 
 REM 3. Start NeonClipping and auto-open browser once ready
-cd /d "d:\Workshop 2\neonclipping"
+cd /d "%~dp0"
+if not exist "%~dp0.venv\Scripts\python.exe" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1"
+    exit /b %errorlevel%
+)
 start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){try{Invoke-WebRequest -UseBasicParsing http://127.0.0.1:$env:NEONCLIPPING_PORT/healthz -TimeoutSec 2 | Out-Null; Start-Process http://127.0.0.1:$env:NEONCLIPPING_PORT; break}catch{Start-Sleep 1}}"
-"d:\Workshop 2\neonclipping\.venv\Scripts\python.exe" app.py
+"%~dp0.venv\Scripts\python.exe" app.py
