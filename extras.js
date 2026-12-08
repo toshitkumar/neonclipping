@@ -38,7 +38,7 @@
     if (v.outro_text) { o.outro_text = v.outro_text; o.outro_seconds = v.outro_seconds; }
     if (v.music) { o.music = v.music; o.music_volume = v.music_volume; o.music_peak = v.music_peak; o.music_riser = v.music_riser; }
     if (v.caption_anim && v.caption_anim !== 'highlight') o.caption_anim = v.caption_anim;
-    if (v.sub_icon) { o.sub_icon = true; o.sub_pos = v.sub_pos; o.sub_size = v.sub_size; if (v.sub_title) o.sub_title = v.sub_title; if (v.sub_label) o.sub_label = v.sub_label; }
+    o.sub_icon = v.sub_icon; o.sub_size = v.sub_size;
     for(const key of BRAND_KEYS){const value=$('brand-'+key)?.value;if(value)o[key]=['caption_size','caption_max_words'].includes(key)?Number(value):value;}
     o.hook_duration=Number($('hook-duration')?.value||8);o.hook_background=$('hook-background')?.checked!==false;o.hook_enabled=$('hook-enabled')?.checked!==false;o.fade_inout=!!$('fade-inout')?.checked;o.hook_style=$('hook-style')?.value||'impact';['contrast','brightness','saturation','clarity'].forEach(k=>{const el=$('cam-'+k);if(el)o['cam_'+k]=Number(el.value);});
     return o;
@@ -66,10 +66,7 @@
     setRange('st-music-peak', 'st-mp-o', Math.round((s.music_peak === undefined ? .85 : s.music_peak) * 100));
     $('st-music-riser').value = s.music_riser || 4;
     if ($('caption-anim')) $('caption-anim').value = s.caption_anim || 'highlight';
-    if ($('st-sub')) $('st-sub').checked = s.sub_icon === true || s.sub_icon === 'true' || s.sub_icon === 1;
-    if ($('st-sub-title')) $('st-sub-title').value = s.sub_title === undefined ? 'Toshit Gamerz' : s.sub_title;
-    if ($('st-sub-label')) $('st-sub-label').value = s.sub_label === undefined ? 'Subscribe @TechwithToshit' : s.sub_label;
-    if ($('st-sub-pos')) $('st-sub-pos').value = s.sub_pos || 'bc';
+    if ($('st-sub')) $('st-sub').checked = s.sub_icon === undefined ? true : (s.sub_icon === true || s.sub_icon === 'true' || s.sub_icon === 1);
     if ($('st-sub-size')) setRange('st-sub-size', 'st-sub-size-o', s.sub_size || 100);
     for(const key of BRAND_KEYS){if($('brand-'+key))$('brand-'+key).value=s[key]||'';}
     if($('hook-duration'))$('hook-duration').value=s.hook_duration||8;

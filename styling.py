@@ -296,14 +296,12 @@ class Plan:
 
     # ---- animated subscribe button (drawn with ASS shapes, so no image file is needed)
     def _subscribe_events(self, duration):
-        """A YouTube-style SUBSCRIBE banner + bell + mouse pointer that loops for the whole clip:
-        optional channel card (sub_title / sub_label) + red pill pulses, cursor slides in and clicks,
-        it turns into a grey SUBSCRIBED pill while the bell rings, then resets."""
+        """YouTube-style SUBSCRIBE banner + bell + mouse pointer shown at the start and end of the clip:
+        slides/fades in, red pill pulses, cursor glides in and clicks, turns into grey SUBSCRIBED + bell rings, then fades out."""
         W, H = self.width, self.height
         k = self.s * self.sub_size / 100.0
-        sub_title = text_field(getattr(self, 'sub_title', ''), 32, 'subscribe title')
-        sub_label = text_field(getattr(self, 'sub_label', ''), 40, 'subscribe label')
-        has_card = bool(sub_title or sub_label)
+        sub_title = text_field(getattr(self, 'sub_title', ''), 32, 'subscribe title') or 'Toshit Gamerz'
+        sub_label = text_field(getattr(self, 'sub_label', ''), 40, 'subscribe label') or 'Subscribe @TechwithToshit'
 
         c = 64 * k                                    # cursor drawing box (tip at 0,0)
         C = lambda pts: ' '.join(f'{round(a * c, 1)} {round(b * c, 1)}' for a, b in pts)
@@ -321,41 +319,26 @@ class Plan:
 
         sc = lambda a, b, v: f'\\t({a},{b},\\fscx{v}\\fscy{v})'
 
-        if has_card:
-            cw = min(W * .92, 880 * k)
-            ch = 132 * k
-            pw, ph = 240 * k, 74 * k
-            br = 37 * k
-            gap = 14 * k
-            m = W * .04
-            pos = self.sub_pos
-            gx = {'bl': m + cw / 2, 'br': W - m - cw / 2}.get(pos, W / 2)
-            gy = {'tc': H * .22, 'mc': H * .62}.get(pos, H * .85)
-            card_shape = rrect(0, 0, cw, ch, ch / 2)
-            av_r = 44 * k
-            av_x = gx - cw / 2 + 24 * k + av_r
-            tx_x = av_x + av_r + 18 * k
-            bx = gx + cw / 2 - 22 * k - br
-            by = gy
-            px = bx - br - gap - pw / 2
-            py = gy
-            fs = round(31 * k)
-            fs_sub = round(29 * k)
-            u = 44 * k
-        else:
-            pw, ph = 400 * k, 104 * k
-            br = 52 * k
-            gap = 18 * k
-            total = pw + gap + 2 * br
-            m = W * .055
-            pos = self.sub_pos
-            gx = {'bl': m + total / 2, 'br': W - m - total / 2}.get(pos, W / 2)
-            gy = {'tc': H * .22, 'mc': H * .62}.get(pos, H * .85)
-            px, py = gx - total / 2 + pw / 2, gy
-            bx, by = gx + total / 2 - br, gy
-            fs = round(50 * k)
-            fs_sub = round(fs * .9)
-            u = 60 * k
+        cw = min(W * .92, 880 * k)
+        ch = 132 * k
+        pw, ph = 240 * k, 74 * k
+        br = 37 * k
+        gap = 14 * k
+        m = W * .04
+        pos = self.sub_pos
+        gx = {'bl': m + cw / 2, 'br': W - m - cw / 2}.get(pos, W / 2)
+        gy = {'tc': H * .22, 'mc': H * .62}.get(pos, H * .85)
+        card_shape = rrect(0, 0, cw, ch, ch / 2)
+        av_r = 44 * k
+        av_x = gx - cw / 2 + 24 * k + av_r
+        tx_x = av_x + av_r + 18 * k
+        bx = gx + cw / 2 - 22 * k - br
+        by = gy
+        px = bx - br - gap - pw / 2
+        py = gy
+        fs = round(31 * k)
+        fs_sub = round(29 * k)
+        u = 44 * k
 
         pill = rrect(0, 0, pw, ph, ph / 2)
         circ = circle_path(br, br, br)
@@ -364,53 +347,44 @@ class Plan:
                 f'b {P([(.20, .18), (.32, .04), (.5, .04)])} m {P([(.38, .84)])} l {P([(.62, .84)])} b {P([(.62, .93), (.56, .98), (.5, .98)])} '
                 f'b {P([(.44, .98), (.38, .93), (.38, .84)])}')
         org = f'\\org({round(bx)},{round(by - .45 * u)})'
+        av_circ = circle_path(av_r, av_r, av_r)
+        init = sub_title[:1].upper()
+
+        windows = [(0.3, min(4.7, max(duration, 4.7)))]
+        if duration >= 8.5:
+            windows.append((max(5.0, duration - 4.5), duration))
 
         out = []
-        end = duration + 1
-        if has_card:
-            av_circ = circle_path(av_r, av_r, av_r)
-            init = (sub_title or sub_label or 'S')[:1].upper()
-            out.append(ev(7, 0.0, end, at(gx, gy) + '\\bord2\\3c&H404040&\\shad6\\4c&H000000&\\4a&H60&\\1a&H18&\\c' + CARD, card_shape))
-            out.append(ev(8, 0.0, end, at(av_x, gy) + '\\bord0\\shad0\\c' + RED, av_circ))
-            out.append(ev(9, 0.0, end, at(av_x, gy) + f'\\fnArial\\b1\\fs{round(42 * k)}\\bord0\\shad0\\c{WHITE}', init, False))
-            if sub_title and sub_label:
-                out.append(ev(9, 0.0, end, at(tx_x, gy - 17 * k, 4) + f'\\fnArial\\b1\\fs{round(34 * k)}\\bord0\\shad0\\c{WHITE}', sub_title, False))
-                out.append(ev(9, 0.0, end, at(tx_x, gy + 19 * k, 4) + f'\\fnArial\\b0\\fs{round(23 * k)}\\bord0\\shad0\\c{MUTED}', sub_label, False))
-            else:
-                only = sub_title or sub_label
-                out.append(ev(9, 0.0, end, at(tx_x, gy, 4) + f'\\fnArial\\b1\\fs{round(32 * k)}\\bord0\\shad0\\c{WHITE}', only, False))
-
-        c0 = 0.0
-        while c0 < max(duration, .1):
-            first = c0 == 0.0
-            if first:
-                pulse = '\\fscx0\\fscy0' + sc(0, 220, 112) + sc(220, 380, 100) + sc(700, 950, 107) + sc(950, 1200, 100)
-            else:
-                pulse = sc(100, 350, 107) + sc(350, 600, 100) + sc(900, 1150, 107) + sc(1150, 1400, 100)
-            click = sc(2200, 2300, 90) + sc(2300, 2400, 100)
-            r0, r1 = c0, min(c0 + 2.4, end)            # red, pulsing, gets clicked
-            g0, g1 = c0 + 2.4, min(c0 + 4.4, end)      # subscribed + bell ring
-            i0, i1 = c0 + 4.4, min(c0 + SUB_CYCLE, end)  # red again, still
+        for w0, w1 in windows:
+            r0, r1 = w0, min(w0 + 2.3, w1)
+            g0, g1 = r1, w1
+            fade_in = '\\fad(200,0)'
+            fade_out = '\\fad(0,250)'
             base = '\\bord0\\shad4\\4c&H000000&\\4a&H90&'
             txt = f'\\fnArial\\b1\\fs{fs}\\bord0\\shad2\\4c&H000000&\\4a&H80&\\c{WHITE}'
+            pulse = '\\fscx0\\fscy0' + sc(0, 220, 110) + sc(220, 380, 100) + sc(700, 950, 107) + sc(950, 1200, 100)
+            click = sc(2100, 2200, 90) + sc(2200, 2300, 100)
+
             out += [
-                ev(8, r0, r1, at(px, py) + base + f'\\c{RED}' + pulse + click, pill),
-                ev(9, r0, r1, at(px, py) + txt + pulse + click, 'SUBSCRIBE', False),
-                ev(8, r0, r1, at(bx, by) + base + f'\\c{WHITE}' + (('\\fscx0\\fscy0' + sc(120, 340, 100)) if first else ''), circ),
-                ev(9, r0, r1, at(bx, by) + f'\\bord0\\shad0\\c{DARK}' + (('\\fscx0\\fscy0' + sc(120, 340, 100)) if first else ''), bell),
-                ev(10, c0 + 1.3, min(c0 + 2.9, end), f'\\an7\\move({round(px + 180 * k)},{round(py + 220 * k)},{round(px + 42 * k)},{round(py + 10 * k)},0,800)'
+                ev(7, w0, w1, at(gx, gy) + '\\fad(200,250)\\bord2\\3c&H404040&\\shad6\\4c&H000000&\\4a&H60&\\1a&H18&\\c' + CARD, card_shape),
+                ev(8, w0, w1, at(av_x, gy) + '\\fad(200,250)\\bord0\\shad0\\c' + RED, av_circ),
+                ev(9, w0, w1, at(av_x, gy) + f'\\fad(200,250)\\fnArial\\b1\\fs{round(42 * k)}\\bord0\\shad0\\c{WHITE}', init, False),
+                ev(9, w0, w1, at(tx_x, gy - 17 * k, 4) + f'\\fad(200,250)\\fnArial\\b1\\fs{round(34 * k)}\\bord0\\shad0\\c{WHITE}', sub_title, False),
+                ev(9, w0, w1, at(tx_x, gy + 19 * k, 4) + f'\\fad(200,250)\\fnArial\\b0\\fs{round(23 * k)}\\bord0\\shad0\\c{MUTED}', sub_label, False),
+
+                ev(8, r0, r1, at(px, py) + fade_in + base + f'\\c{RED}' + pulse + click, pill),
+                ev(9, r0, r1, at(px, py) + fade_in + txt + pulse + click, 'SUBSCRIBE', False),
+                ev(8, r0, r1, at(bx, by) + fade_in + base + f'\\c{WHITE}\\fscx0\\fscy0' + sc(120, 340, 100), circ),
+                ev(9, r0, r1, at(bx, by) + fade_in + f'\\bord0\\shad0\\c{DARK}\\fscx0\\fscy0' + sc(120, 340, 100), bell),
+                ev(10, w0 + 1.2, min(w0 + 2.8, w1), f'\\an7\\move({round(px + 180 * k)},{round(py + 220 * k)},{round(px + 42 * k)},{round(py + 10 * k)},0,800)'
                    f'\\bord{max(1, round(3 * k))}\\3c&H000000&\\shad2\\4a&H80&\\c{WHITE}\\fad(150,300)' + sc(850, 950, 80) + sc(950, 1050, 100), cursor),
-                ev(8, g0, g1, at(px, py) + base + f'\\c{GREY}\\fscx92\\fscy92' + sc(0, 150, 100), pill),
-                ev(9, g0, g1, at(px, py) + txt.replace(f'\\fs{fs}', f'\\fs{fs_sub}') + '\\fscx92\\fscy92' + sc(0, 150, 100), 'SUBSCRIBED', False),
-                ev(8, g0, g1, at(bx, by) + base + f'\\c{RED}', circ),
-                ev(9, g0, g1, at(bx, by) + org + f'\\bord0\\shad0\\c{WHITE}\\t(0,100,\\frz22)\\t(100,200,\\frz-22)\\t(200,300,\\frz16)'
+
+                ev(8, g0, g1, at(px, py) + fade_out + base + f'\\c{GREY}\\fscx92\\fscy92' + sc(0, 150, 100), pill),
+                ev(9, g0, g1, at(px, py) + fade_out + txt.replace(f'\\fs{fs}', f'\\fs{fs_sub}') + '\\fscx92\\fscy92' + sc(0, 150, 100), 'SUBSCRIBED', False),
+                ev(8, g0, g1, at(bx, by) + fade_out + base + f'\\c{RED}', circ),
+                ev(9, g0, g1, at(bx, by) + fade_out + org + f'\\bord0\\shad0\\c{WHITE}\\t(0,100,\\frz22)\\t(100,200,\\frz-22)\\t(200,300,\\frz16)'
                    f'\\t(300,400,\\frz-16)\\t(400,500,\\frz8)\\t(500,600,\\frz0)\\t(1000,1100,\\frz14)\\t(1100,1200,\\frz-14)\\t(1200,1300,\\frz0)', bell),
-                ev(8, i0, i1, at(px, py) + base + f'\\c{RED}', pill),
-                ev(9, i0, i1, at(px, py) + txt, 'SUBSCRIBE', False),
-                ev(8, i0, i1, at(bx, by) + base + f'\\c{WHITE}', circ),
-                ev(9, i0, i1, at(bx, by) + f'\\bord0\\shad0\\c{DARK}', bell),
             ]
-            c0 += SUB_CYCLE
         return [e for e in out if e]
 
     def _template_events(self):
@@ -492,10 +466,11 @@ def plan(body, data):
         music_volume=number(body.get('music_volume'), 0.15, 0, 1, 'Music volume'), music_peak=number(body.get('music_peak'), 0.85, 0, 1, 'Peak volume'),
         music_riser=number(body.get('music_riser'), 4, 1, 15, 'Riser length'),
         tpl_name=body.get('tpl_name'), tpl_handle=body.get('tpl_handle'), hook=body.get('hook', ''),
-        sub_icon=flag(body.get('sub_icon')), sub_pos=str(body.get('sub_pos') or 'bc'),
+        sub_icon=(True if body.get('sub_icon') is None or body.get('sub_icon') == '' else flag(body.get('sub_icon'))),
+        sub_pos=str(body.get('sub_pos') or 'bc'),
         sub_size=number(body.get('sub_size'), 100, 50, 180, 'Subscribe button size'),
-        sub_title=text_field(body.get('sub_title'), 32, 'subscribe title'),
-        sub_label=text_field(body.get('sub_label'), 40, 'subscribe label'),
+        sub_title=text_field(body.get('sub_title'), 32, 'subscribe title') or 'Toshit Gamerz',
+        sub_label=text_field(body.get('sub_label'), 40, 'subscribe label') or 'Subscribe @TechwithToshit',
     )
     if spec['watermark_pos'] not in WM_POS:
         raise ValueError('Watermark position must be tl, tr, bl or br.')

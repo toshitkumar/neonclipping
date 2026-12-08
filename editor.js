@@ -168,10 +168,8 @@
       cam: s.cam || { x: 0, y: 0, w: .3, h: .3 }, game: s.game || { x: 0, y: 0, w: 1, h: 1 },
       cam_brightness: s.cam_brightness == null ? 0 : s.cam_brightness, cam_contrast: s.cam_contrast == null ? 1 : s.cam_contrast, cam_saturation: s.cam_saturation == null ? 1 : s.cam_saturation, cam_clarity: s.cam_clarity == null ? 0 : s.cam_clarity,
       censor_mode: s.censor_mode || 'off', censor_words: s.censor_words || '', clip_progress: s.clip_progress === true, loop_end: s.loop_end === true,
-      sub_icon: s.sub_icon === true || s.sub_icon === 'true' || s.sub_icon === 1,
-      sub_title: s.sub_title === undefined ? 'Toshit Gamerz' : s.sub_title,
-      sub_label: s.sub_label === undefined ? 'Subscribe @TechwithToshit' : s.sub_label,
-      sub_pos: s.sub_pos || 'bc', sub_size: Number(s.sub_size || 100),
+      sub_icon: s.sub_icon === undefined ? true : (s.sub_icon === true || s.sub_icon === 'true' || s.sub_icon === 1),
+      sub_size: Number(s.sub_size || 100),
       effect_cues: (s.effect_cues || []).map(cue => ({ ...cue })),
       pieces: (s.segments && s.segments.length ? s.segments : [{ start: Number(s.start || 0), end: Number(s.end || 0) }]).map(p => ({ start: Number(p.start), end: Number(p.end) })), words: [], base: base.duration || 0,
     };
@@ -411,11 +409,8 @@
         '<label class="ed-chk"><input type="checkbox" data-key="clip_progress"' + (st.clip_progress ? ' checked' : '') + '> Clip progress bar</label>' +
         '<label class="ed-chk"><input type="checkbox" data-key="loop_end"' + (st.loop_end ? ' checked' : '') + '> Blend the ending into the opening frame</label>' +
         '<h4>Subscribe overlay</h4>' +
-        '<label class="ed-chk"><input type="checkbox" data-key="sub_icon"' + (st.sub_icon ? ' checked' : '') + '> 🔔 Animated Subscribe button (poore short par)</label>' +
-        '<label>Channel name<input type="text" data-key="sub_title" maxlength="32" value="' + esc(st.sub_title || '') + '" placeholder="Toshit Gamerz" class="ed-text"></label>' +
-        '<label>Subscribe text<input type="text" data-key="sub_label" maxlength="40" value="' + esc(st.sub_label || '') + '" placeholder="Subscribe @TechwithToshit" class="ed-text"></label>' +
-        '<label>Position<select data-key="sub_pos">' + [['bc','Bottom-centre'],['mc','Middle (above captions)'],['tc','Top-centre'],['bl','Bottom-left'],['br','Bottom-right']].map(([v,l]) => '<option value="' + v + '"' + ((st.sub_pos || 'bc') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
-        '<label>Size (' + (st.sub_size || 100) + '%)<input type="range" data-key="sub_size" min="50" max="180" value="' + (st.sub_size || 100) + '"></label>' +
+        '<label class="ed-chk"><input type="checkbox" data-key="sub_icon"' + (st.sub_icon ? ' checked' : '') + '> 🔔 Auto Subscribe (Start &amp; End · Toshit Gamerz)</label>' +
+        '<label>Subscribe size (' + (st.sub_size || 100) + '%)<input type="range" data-key="sub_size" min="50" max="180" value="' + (st.sub_size || 100) + '"></label>' +
         '<h4>Censor spoken words</h4><div class="ed-row">' + [['off','Off'],['mute','Mute'],['bleep','Bleep'],['bar','Mute + bar'],['blur','Mute + blur']].map(([value,label]) => chip('data-censor="' + value + '"',label,(st.censor_mode || 'off') === value)).join('') + '</div>' +
         '<label>Words to censor<input type="text" data-key="censor_words" maxlength="1000" placeholder="Separate words with commas" value="' + esc(st.censor_words) + '"></label>' +
         '<h4>Heading</h4><label class="ed-chk"><input type="checkbox" data-key="hook_enabled"' + (st.hook_enabled ? ' checked' : '') + '> Opening heading</label>' +
@@ -582,7 +577,7 @@
   async function exportNow() {
     if (!st || !dirty()) return;
     const scope = (document.querySelector('input[name=ed-scope]:checked') || {}).value || 'one', changes = {};
-    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end', 'sub_icon', 'sub_title', 'sub_label', 'sub_pos', 'sub_size'].forEach(k => { changes[k] = st[k]; });
+    ['caption_style', 'captions', 'caption_y', 'voice_volume', 'caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words', 'resolution', 'fps', 'layout', 'aspect', 'hook', 'hook_enabled', 'hook_style', 'fade_inout', 'top', 'cam', 'game', 'cam_brightness', 'cam_contrast', 'cam_saturation', 'cam_clarity', 'censor_mode', 'censor_words', 'clip_progress', 'loop_end', 'sub_icon', 'sub_size'].forEach(k => { changes[k] = st[k]; });
     const body = { file, scope, changes }, o = JSON.parse(original);
     const cut = JSON.stringify(o.pieces) !== JSON.stringify(st.pieces);
     const cues = (st.effect_cues || []).filter(cue => cue.at < length());
