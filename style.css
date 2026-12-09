@@ -79,6 +79,10 @@ html body .native-layout-mini .layout-inset{left:0;top:32%;width:100%;height:36%
 .social .don:hover{transform:translateY(-2px)}
 #donate-dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--white);padding:22px;max-width:360px}
 #donate-dialog::backdrop{background:#000a}
+#verify-dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--white);padding:22px;max-width:520px;width:92%}
+#verify-dialog::backdrop{background:#000b}
+#verify-dialog h3{margin-top:0}
+#verify-dialog .controls{margin-top:12px}
 #donate-dialog p{color:var(--muted);line-height:1.5}
 .don-links{display:grid;gap:10px;margin:14px 0}.don-links a{display:block;text-align:center;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;color:#0b0912;background:linear-gradient(90deg,#58e8f7,#d4fb58)}
 .don-links a[hidden]{display:none}

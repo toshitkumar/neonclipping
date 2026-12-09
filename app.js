@@ -15,15 +15,18 @@ function addFrames(frames,meta){const current=$('frames').children.length;frames
 const hms=t=>{const p=String(t).trim().split(':').map(Number);if(!p.length||p.length>3||p.some(x=>!isFinite(x)||x<0))return NaN;return p.reduce((a,x)=>a*60+x,0);};
 const fmt=s=>{s=Math.round(s);return Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 function detectBrowserName(){const ua=navigator.userAgent||'';if(/Edg\//.test(ua))return 'edge';if(/Firefox\//.test(ua))return 'firefox';if(/OPR\/|Opera/.test(ua))return 'opera';if(/Vivaldi/.test(ua))return 'vivaldi';if(/Chrome\//.test(ua))return 'chrome';return '';}
-function hideVerifyHandoff(){if($('verify-handoff'))$('verify-handoff').hidden=true;}
+function hideVerifyHandoff(){const d=$('verify-dialog');if(d&&d.open)d.close();}
 function showVerifyHandoff(targetUrl,onResume){
- const box=$('verify-handoff');if(!box)return;
- const open=$('verify-open'),resume=$('verify-resume'),browser=$('yt-browser');
- if(open){const safe=/^https?:\/\//i.test(targetUrl||'')?targetUrl:'#';open.href=safe;open.hidden=safe==='#';}
- if($('yt-login'))$('yt-login').open=true;
- if(browser&&!browser.value){const guessed=detectBrowserName();if(guessed)browser.value=guessed;}
- if(resume){resume.disabled=false;resume.onclick=async()=>{resume.disabled=true;try{if(browser&&browser.value)await request('/ytdl/settings',{cookies_browser:browser.value});hideVerifyHandoff();await onResume();}catch(e){status(e.message);resume.disabled=false;}};}
- box.hidden=false;box.scrollIntoView({behavior:'smooth',block:'center'});
+ const dlg=$('verify-dialog');if(!dlg)return;
+ const openBtn=$('verify-open-btn'),resume=$('verify-resume'),closeBtn=$('verify-close'),browser=$('verify-browser'),cookiesIn=$('verify-cookies-file'),note=$('verify-note');
+ const safe=/^https?:\/\//i.test(targetUrl||'')?targetUrl:'';
+ if(openBtn){openBtn.hidden=!safe;openBtn.onclick=()=>{if(safe)window.open(safe,'ytVerify','width=1024,height=760,noopener');};}
+ if(browser){browser.value=($('yt-browser')&&$('yt-browser').value)||detectBrowserName()||'';}
+ if(note)note.textContent=($('yt-cookies-badge')&&$('yt-cookies-badge').textContent)||'';
+ if(cookiesIn){cookiesIn.value='';cookiesIn.onchange=async()=>{const f=cookiesIn.files[0];if(!f)return;try{const r=await request('/ytdl/cookies',{content:await f.text()});if($('yt-cookies-badge'))$('yt-cookies-badge').textContent=r.cookie_file?'cookies.txt saved':'';if(note)note.textContent='cookies.txt saved.';}catch(e){if(note)note.textContent=e.message;}};}
+ if(closeBtn)closeBtn.onclick=()=>hideVerifyHandoff();
+ if(resume){resume.disabled=false;resume.onclick=async()=>{resume.disabled=true;try{if(browser&&browser.value){if($('yt-browser'))$('yt-browser').value=browser.value;await request('/ytdl/settings',{cookies_browser:browser.value});}hideVerifyHandoff();await onResume();}catch(e){if(note)note.textContent=e.message;status(e.message);resume.disabled=false;}};}
+ if(!dlg.open&&dlg.showModal)dlg.showModal();
 }
 $('range-go').onclick=()=>{const a=hms($('range-start').value),b=hms($('range-end').value);if(!(b>a)){$('range-text').textContent='End must be later than start (use h:mm:ss).';return;}$('link').onclick(null,{start:a,end:b});};
 $('link').onclick=async(_e,range)=>{
