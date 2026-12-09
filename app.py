@@ -454,6 +454,7 @@ def start_make(b, previous=None):
       if b.get('vision_review'):
        try:c['visual_review']=vision.review(f,off,c['end']-c['start'],DATA,lambda message:save(job,{'stage':message}))
        except Exception as error:c['visual_error']=str(error)[-160:]
+     except ytdl.VerificationRequired:raise
      except Exception as e:c['_act']=None;c['reason']=c.get('reason','')+' (no action check)'
      finally:
       if tmp:Path(tmp).unlink(missing_ok=True)
@@ -711,6 +712,8 @@ def start_make(b, previous=None):
    checkpoint_path.unlink(missing_ok=True)
    save(job,{'status':'done','stage':'Clips ready','phase':'complete','progress':1,'elapsed_seconds':round(time.monotonic()-began,1)})
   except Exception as e:      # plain words for the common failures (private video, no internet, disk full, FFmpeg missing...)
+   handoff=ytdl.verification_payload(e,url)
+   if handoff:save(job,{**handoff,'stage':'Paused: human verification required'});return
    import friendly;plain,original=friendly.explain(str(e)[-600:]);save(job,{'status':'error','error':plain,'error_detail':original})
  threading.Thread(target=work,daemon=True).start();return {'job':job}
 LIVE={}
@@ -1014,6 +1017,21 @@ def ytdl_settings_set(b:dict):
  else:cfg.pop('cookies_browser',None)
  ytdl.DATA.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(cfg),encoding='utf-8')
  return {'ok':True,'cookies_browser':browser}
+@app.post('/ytdl/cookies')
+def ytdl_cookies_set(b:dict):
+ """Save or clear data/youtube_cookies.txt from pasted or uploaded Netscape cookies text."""
+ import ytdl
+ content=str(b.get('content') or '').strip()
+ target=ytdl.DATA/'youtube_cookies.txt'
+ if not content:
+  target.unlink(missing_ok=True)
+  return {'ok':True,'cookie_file':False}
+ if len(content)>2_000_000:raise HTTPException(400,'Cookies file is too large (max 2 MB).')
+ if not any(('\t' in ln and not ln.startswith('#')) for ln in content.splitlines()):
+  raise HTTPException(400,'Paste or upload a valid Netscape cookies.txt file.')
+ ytdl.DATA.mkdir(parents=True,exist_ok=True)
+ target.write_text(content+'\n',encoding='utf-8')
+ return {'ok':True,'cookie_file':True}
 
 @app.get('/update/status')
 def update_status():
@@ -1032,6 +1050,8 @@ def runtime():
  return {'active':[{'id':job,'status':row.get('status'),'stage':row.get('stage') or row.get('message','')} for job,row in list(state.items()) if row.get('status') in ('running','queued','starting','recording')]}
 from reedit import attach as attach_reedit
 attach_reedit(app,DATA,state,probe,export,app.neon['save'])
+import monetize
+monetize.attach(app,DATA)
 
 import bundles
 import editor_export;editor_export.attach(app,DATA,probe)

@@ -97,6 +97,26 @@ GUIDE = ("YouTube blocked this download (its bot check). This happens on shared,
          "3) Try another network (home Wi-Fi, VPN off). "
          "The tool already updated its downloader and tried several other YouTube modes.")
 
+class VerificationRequired(RuntimeError):
+    """Raised when a platform gates a download behind human verification / bot check."""
+    def __init__(self, message=GUIDE, url=''):
+        super().__init__(message)
+        self.url = url
+
+
+def verification_payload(error, url=''):
+    """Return a structured needs_verification job state if `error` is a human-verification block, else None."""
+    if not isinstance(error, VerificationRequired) and not is_blocked(error):
+        return None
+    target = getattr(error, 'url', '') or url or ''
+    return {
+        'status': 'needs_verification',
+        'verification_url': target,
+        'message': 'Human verification required. Open the video in your browser, complete verification, and click Resume.',
+        'error': str(error),
+    }
+
+
 class YDL:
     """Drop-in for yt_dlp.YoutubeDL: supports `with YDL(opts) as y: y.extract_info(...)` and `y.download([...])`."""
     def __init__(self, opts=None):
@@ -108,7 +128,7 @@ class YDL:
     def __exit__(self, *exc):
         return False
 
-    def _run(self, fn):
+    def _run(self, fn, url=''):
         blocked = False
         first = None
         for options, is_default in variants(self.opts):
@@ -124,11 +144,12 @@ class YDL:
                     continue
                 raise
         if blocked:
-            raise RuntimeError(GUIDE) from first
+            raise VerificationRequired(GUIDE, url=url) from first
         raise first
 
     def extract_info(self, url, download=True, **kw):
-        return self._run(lambda y: y.extract_info(url, download=download, **kw))
+        return self._run(lambda y: y.extract_info(url, download=download, **kw), url=url)
 
     def download(self, urls):
-        return self._run(lambda y: y.download(urls))
+        first_url = urls[0] if urls else ''
+        return self._run(lambda y: y.download(urls), url=first_url)

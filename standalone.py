@@ -201,6 +201,8 @@ def attach(app,DATA,state,probe):
                 id,p=download(url,job,body.get('source_height'),window=window);save(job,{'status':'done','id':id,**probe(p)})
             except TooLong as error:save(job,{'status':'needs_range','duration_total':error.duration,'title':error.title,'message':str(error),'max_range':MAX_RANGE})
             except Exception as error:      # plain words for the common failures
+                handoff=ytdl.verification_payload(error,url)
+                if handoff:save(job,handoff);return
                 import friendly;plain,original=friendly.explain(str(error)[-500:]);save(job,{'status':'error','error':plain if plain!=original else 'Import failed. Try the original MP4. '+original,'error_detail':original})
         threading.Thread(target=work,daemon=True).start();return {'job':job}
 

@@ -73,10 +73,12 @@ def publish(row,data):
     media=media_path(data,row["clip"])
     size=media.stat().st_size
     if platform=="youtube":
+        import monetize
+        desc=monetize.apply_monetization(row.get("description") or row["title"],data)
         response=call("POST","https://www.googleapis.com/upload/youtube/v3/videos",platform,
                       params={"uploadType":"resumable","part":"snippet,status"},
                       headers={"X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"},
-                      json={"snippet":{"title":row["title"][:100],"description":row["title"]},
+                      json={"snippet":{"title":row["title"][:100],"description":desc},
                             "status":{"privacyStatus":row["privacy"]}})
         dest=upload_url(response.headers["Location"],{"www.googleapis.com","youtube.googleapis.com"})
         with media.open("rb") as file:

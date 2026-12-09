@@ -5,7 +5,7 @@
 # Plain text on purpose: you can read every line before you run it.
 param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'NeonClipping'),
-    [string]$ZipUrl = 'https://github.com/iamajmeena/neonclipping/archive/refs/heads/main.zip',
+    [string]$ZipUrl = 'https://github.com/toshitkumar/neonclipping/archive/refs/heads/main.zip',
     [string]$SourceDir = '',          # developers: copy the app from a local folder instead of downloading
     [switch]$NoStart,                 # install only, do not start the app
     [switch]$Yes,                     # answer "yes" to the optional questions (GPU libraries, Ollama)
