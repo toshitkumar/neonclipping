@@ -145,7 +145,7 @@ try {
     }
     if (-not (Test-Path (Join-Path $app 'app.py'))) { throw "App files nahi mile (app.py missing). Internet check karo." }
     try {
-        $sha = (Invoke-WebRequest -UseBasicParsing -Uri 'https://api.github.com/repos/iamajmeena/neonclipping/commits/main' -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'NeonClipping-installer' } -TimeoutSec 10).Content
+        $sha = (Invoke-WebRequest -UseBasicParsing -Uri 'https://api.github.com/repos/toshitkumar/neonclipping/commits/main' -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'NeonClipping-installer' } -TimeoutSec 10).Content
         if ($sha -is [byte[]]) { $sha = [Text.Encoding]::ASCII.GetString($sha) }
         $sha = ([string]$sha).Trim()
         if ($sha.Length -eq 40) { Set-Content -Path (Join-Path $app '.neon_version') -Value $sha -Encoding ASCII -NoNewline }
