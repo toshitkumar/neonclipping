@@ -17,15 +17,9 @@ if %errorlevel%==0 (
     exit /b 0
 )
 
-REM 3. First-time setup (if .venv or FFmpeg missing) OR direct launch
+REM 3. First-time setup (if .venv missing) OR direct launch (compat.ensure_ffmpeg handles FFmpeg via static-ffmpeg)
 cd /d "%~dp0"
 if not exist "%~dp0.venv\Scripts\python.exe" (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1"
-    if errorlevel 1 pause
-    exit /b %errorlevel%
-)
-where ffmpeg >nul 2>nul
-if errorlevel 1 (
     powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1"
     if errorlevel 1 pause
     exit /b %errorlevel%

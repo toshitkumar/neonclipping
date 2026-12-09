@@ -1,4 +1,4 @@
-﻿# NeonClipping zero-setup launcher (Windows). Auto-installs Python/FFmpeg/.venv if missing, then starts NeonClipping.
+﻿# NeonClipping zero-setup launcher (Windows). Auto-installs Python & .venv if missing, then starts NeonClipping.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -32,18 +32,6 @@ if (Test-Path $ollamaExe) {
 
 $ownFf = Join-Path $PSScriptRoot 'ffmpeg\bin'
 if (Test-Path (Join-Path $ownFf 'ffmpeg.exe')) {
-    $env:PATH = "$ownFf;$env:PATH"
-} elseif (-not ((Get-Command ffmpeg -ErrorAction SilentlyContinue) -and (Get-Command ffprobe -ErrorAction SilentlyContinue))) {
-    Write-Host "  FFmpeg nahi mila — portable FFmpeg download ho raha hai (one-time)..." -ForegroundColor Cyan
-    $zip = Join-Path $env:TEMP 'ffmpeg-essentials.zip'
-    $tmp = Join-Path $env:TEMP 'ffmpeg-unpack'
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip
-    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-    Expand-Archive -Path $zip -DestinationPath $tmp -Force
-    $root = Get-ChildItem $tmp -Directory | Select-Object -First 1
-    New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'ffmpeg') | Out-Null
-    Copy-Item (Join-Path $root.FullName 'bin') (Join-Path $PSScriptRoot 'ffmpeg') -Recurse -Force
-    Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
     $env:PATH = "$ownFf;$env:PATH"
 }
 
