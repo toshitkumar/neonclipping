@@ -454,7 +454,6 @@ def start_make(b, previous=None):
       if b.get('vision_review'):
        try:c['visual_review']=vision.review(f,off,c['end']-c['start'],DATA,lambda message:save(job,{'stage':message}))
        except Exception as error:c['visual_error']=str(error)[-160:]
-     except ytdl.VerificationRequired:raise
      except Exception as e:c['_act']=None;c['reason']=c.get('reason','')+' (no action check)'
      finally:
       if tmp:Path(tmp).unlink(missing_ok=True)
@@ -712,8 +711,6 @@ def start_make(b, previous=None):
    checkpoint_path.unlink(missing_ok=True)
    save(job,{'status':'done','stage':'Clips ready','phase':'complete','progress':1,'elapsed_seconds':round(time.monotonic()-began,1)})
   except Exception as e:      # plain words for the common failures (private video, no internet, disk full, FFmpeg missing...)
-   handoff=ytdl.verification_payload(e,url)
-   if handoff:save(job,{**handoff,'stage':'Paused: human verification required'});return
    import friendly;plain,original=friendly.explain(str(e)[-600:]);save(job,{'status':'error','error':plain,'error_detail':original})
  threading.Thread(target=work,daemon=True).start();return {'job':job}
 LIVE={}

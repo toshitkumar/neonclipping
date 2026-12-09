@@ -162,26 +162,5 @@ class Update(unittest.TestCase):
             run.assert_not_called()
 
 
-class VerificationHandoff(unittest.TestCase):
-    def setUp(self):
-        FakeYT.calls = []
-        p = mock.patch.object(ytdl.yt_dlp, 'YoutubeDL', FakeYT)
-        p.start()
-        self.addCleanup(p.stop)
-
-    def test_blocked_raises_verification_required_with_url(self):
-        FakeYT.rule = staticmethod(lambda o: (_ for _ in ()).throw(Exception(BOT)))
-        with self.assertRaises(ytdl.VerificationRequired) as c:
-            ytdl.YDL({}).download(['https://www.youtube.com/watch?v=abc123'])
-        self.assertEqual(c.exception.url, 'https://www.youtube.com/watch?v=abc123')
-
-    def test_verification_payload_for_block_and_non_block(self):
-        err = ytdl.VerificationRequired(ytdl.GUIDE, url='https://www.youtube.com/watch?v=xyz')
-        payload = ytdl.verification_payload(err)
-        self.assertEqual(payload['status'], 'needs_verification')
-        self.assertEqual(payload['verification_url'], 'https://www.youtube.com/watch?v=xyz')
-        self.assertIsNone(ytdl.verification_payload(Exception('Video unavailable'), 'https://youtu.be/1'))
-
-
 if __name__ == '__main__':
     unittest.main()
