@@ -475,6 +475,59 @@ const camReset=document.getElementById('cam-reset');if(camReset)camReset.onclick
  if($('prof-save'))$('prof-save').onclick=async()=>{const name=($('prof-name').value||$('prof-select').value||'').trim();if(!name){$('mon-note').textContent='Enter a profile name.';return;}try{const r=await request('/profiles',{name,settings:{layout,aspect:$('aspect').value,resolution:Number($('resolution').value),fps:Number($('fps').value),top:Number($('top').value),caption_style:style,language:$('language').value}});renderProfiles(r.profiles);$('prof-select').value=r.name;$('prof-name').value='';$('mon-note').textContent='Profile saved: '+r.name;}catch(e){$('mon-note').textContent=e.message;}};
  if($('prof-load'))$('prof-load').onclick=()=>{const p=profiles[$('prof-select').value];if(!p){$('mon-note').textContent='Choose a profile to load.';return;}if(p.layout)setLayout(p.layout);if(p.aspect)$('aspect').value=p.aspect;if(p.resolution)$('resolution').value=p.resolution;if(p.fps)$('fps').value=p.fps;if(p.top!=null)$('top').value=p.top;if(p.caption_style)style=p.caption_style;if(p.language!=null)$('language').value=p.language;$('mon-note').textContent='Profile loaded.';};
  if($('prof-del'))$('prof-del').onclick=async()=>{const name=$('prof-select').value;if(!name)return;try{const res=await fetch('/profiles/'+encodeURIComponent(name),{method:'DELETE'});const data=await res.json();renderProfiles(data.profiles);$('mon-note').textContent='Profile deleted.';}catch(e){$('mon-note').textContent=e.message;}};
+ if($('comp-run'))$('comp-run').onclick=async()=>{
+  const btn=$('comp-run');btn.disabled=true;$('comp-out').hidden=true;$('comp-status').textContent='Selecting top clips…';
+  try{
+   const lib=await request('/library');
+   const picks=lib.filter(x=>x.settings?.layout!=='compilation').slice(0,8).map(x=>x.id);
+   if(picks.length<2)throw Error('Export at least 2 clips in My clips first.');
+   const res=await request('/monetize/compile',{clips:picks,title:$('comp-title').value.trim()||'Best Moments Compilation'});
+   let done=res;
+   if(res.job){for(;;){const s=await request('/status/'+res.job);$('comp-status').textContent=s.stage||s.status;if(s.status==='error')throw Error(s.error);if(s.status==='done'){done=s;break;}await sleep(1200);}}
+   $('comp-dl').href='/media/'+done.file;$('comp-dl').download='neonclipping-compilation-'+done.file+'.mp4';
+   $('comp-chapters').value=done.chapters||'';$('comp-out').hidden=false;$('comp-status').textContent='Compilation ready ('+done.clips_used+' clips).';
+   await refreshLibrary();
+  }catch(e){$('comp-status').textContent=e.message;}finally{btn.disabled=false;}
+ };
+ const loadSchedule=async()=>{
+  const box=$('sched-list');if(!box)return;
+  try{
+   const rows=await request('/social/posts');
+   if(!rows.length){box.textContent='No scheduled posts yet.';return;}
+   box.replaceChildren();
+   rows.slice(0,12).forEach(r=>{
+    const row=document.createElement('div');
+    const when=r.scheduled_at?new Date(r.scheduled_at*1000).toLocaleString():'now';
+    row.textContent='['+r.status+'] '+r.platform+' · '+r.title+' · '+when+' ';
+    if(r.status==='draft'||r.status==='retryable'){
+     const ap=document.createElement('button');ap.type='button';ap.className='mini-btn';ap.textContent='Approve';
+     ap.onclick=async()=>{try{await request('/social/posts/'+r.id+'/approve',{});await loadSchedule();}catch(e){$('mon-note').textContent=e.message;}};
+     row.append(ap);
+    }
+    box.append(row);
+   });
+  }catch(e){box.textContent=e.message;}
+ };
+ if($('sched-refresh'))$('sched-refresh').onclick=loadSchedule;
+ if($('sched-run'))$('sched-run').onclick=async()=>{
+  const btn=$('sched-run');btn.disabled=true;
+  try{
+   const acct=await request('/social/account/youtube');
+   const lib=await request('/library');
+   const existing=new Set((await request('/social/posts')).map(p=>p.clip));
+   const todo=lib.filter(c=>!existing.has(c.id)).slice(0,Number($('sched-cap').value)||3);
+   if(!todo.length)throw Error('No unqueued clips in My clips.');
+   const gap=Number($('sched-gap').value)||180,cap=Number($('sched-cap').value)||3,priv=$('sched-priv').value||'public',tz=-new Date().getTimezoneOffset();
+   let queued=0;
+   for(const c of todo){
+    await request('/social/posts',{platform:'youtube',account:acct.id,clip:c.id,title:(c.title||'Short').slice(0,100),privacy:priv,gap_minutes:gap,daily_cap:cap,offset_minutes:tz,request_id:crypto.randomUUID()});
+    queued++;
+   }
+   $('mon-note').textContent='Queued '+queued+' clip(s) to YouTube schedule.';
+   await loadSchedule();
+  }catch(e){$('mon-note').textContent=e.message;}finally{btn.disabled=false;}
+ };
+ loadSchedule();
 })();
 
 // "Cover image" link next to every MP4 download link (cards, library, live clips).

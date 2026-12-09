@@ -258,8 +258,89 @@ a{{color:#8ee8ff}}</style></head><body>
 </body></html>"""
 
 
-def attach(app, data):
+def _fmt_chapter(seconds):
+    s = max(0, int(round(seconds)))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    return f'{h}:{m:02d}:{sec:02d}' if h else f'{m}:{sec:02d}'
+
+
+def format_chapters(items):
+    """Build YouTube-compatible chapter timestamps from [{title, duration}, ...]."""
+    offset = 0.0
+    lines = []
+    for idx, item in enumerate(items):
+        label = ' '.join(str(item.get('title') or f'Moment {idx + 1}').split())[:80]
+        lines.append(f'{_fmt_chapter(offset)} {label}')
+        offset += max(0.0, float(item.get('duration') or 0.0))
+    return '\n'.join(lines)
+
+
+def build_compilation(data, clip_ids, title='Best Moments Compilation', probe_fn=None):
+    """Concatenate exported clips into one MP4 with auto-generated YouTube chapters."""
+    import subprocess
+    import time
+    import uuid
+
+    data = Path(data)
+    clean_ids = [str(c).strip() for c in (clip_ids or []) if str(c).strip().isalnum()][:20]
+    if len(clean_ids) < 2:
+        raise ValueError('Select at least 2 exported clips to compile.')
+
+    entries = []
+    for cid in clean_ids:
+        mp4 = data / f'{cid}.mp4'
+        if not mp4.is_file():
+            continue
+        meta = probe_fn(mp4) if probe_fn else {'w': 1080, 'h': 1920, 'duration': 30.0}
+        rec_path = data / f'{cid}.json'
+        clip_title = f'Moment {len(entries) + 1}'
+        if rec_path.is_file():
+            try:
+                rec = json.loads(rec_path.read_text(encoding='utf-8'))
+                clip_title = (rec.get('settings') or {}).get('title') or clip_title
+            except (OSError, ValueError):
+                pass
+        entries.append({'id': cid, 'path': mp4, 'w': int(meta.get('w') or 1080), 'h': int(meta.get('h') or 1920), 'duration': float(meta.get('duration') or 0.0), 'title': clip_title})
+
+    if len(entries) < 2:
+        raise ValueError('At least 2 valid exported MP4 clips are required.')
+
+    w, h = entries[0]['w'], entries[0]['h']
+    out_id = uuid.uuid4().hex
+    out_mp4 = data / f'{out_id}.mp4'
+    inputs = []
+    filters = []
+    concat_inputs = []
+    for i, item in enumerate(entries):
+        inputs.extend(['-i', str(item['path'])])
+        filters.append(f'[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v{i}]')
+        filters.append(f'[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo[a{i}]')
+        concat_inputs.append(f'[v{i}][a{i}]')
+    fc = ';'.join(filters) + f";{''.join(concat_inputs)}concat=n={len(entries)}:v=1:a=1[vout][aout]"
+    cmd = ['ffmpeg', '-y', '-v', 'error', *inputs, '-filter_complex', fc, '-map', '[vout]', '-map', '[aout]',
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(out_mp4)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    if r.returncode or not out_mp4.is_file():
+        out_mp4.unlink(missing_ok=True)
+        raise RuntimeError('Compilation failed: ' + (r.stderr[-250:] if r.stderr else 'ffmpeg error'))
+
+    final_meta = probe_fn(out_mp4) if probe_fn else {'w': w, 'h': h, 'duration': sum(x['duration'] for x in entries)}
+    chapters = format_chapters(entries)
+    comp_title = ' '.join(str(title or 'Best Moments Compilation').split())[:90]
+    (data / f'{out_id}.json').write_text(json.dumps({
+        'source': out_id,
+        'created': time.time(),
+        'settings': {'title': comp_title, 'layout': 'compilation', 'chapters': chapters, 'compiled_from': [x['id'] for x in entries]},
+        'result': {'status': 'done', 'file': out_id, 'meta': final_meta},
+    }, indent=2), encoding='utf-8')
+    return {'file': out_id, 'title': comp_title, 'chapters': chapters, 'meta': final_meta, 'clips_used': len(entries)}
+
+
+def attach(app, data, state=None, probe=None):
     from fastapi.responses import FileResponse, HTMLResponse
+    import threading
+    import uuid
 
     @app.get('/monetize/settings')
     def monetize_get():
@@ -332,3 +413,25 @@ def attach(app, data):
     @app.delete('/profiles/{name}')
     def profiles_delete(name: str):
         return delete_profile(data, name)
+
+    @app.post('/monetize/compile')
+    def monetize_compile(b: dict):
+        clip_ids = b.get('clips') or []
+        title = b.get('title') or 'Best Moments Compilation'
+        if state is None:
+            try:
+                return build_compilation(data, clip_ids, title=title, probe_fn=probe)
+            except (ValueError, RuntimeError) as e:
+                raise HTTPException(400, str(e))
+        job = uuid.uuid4().hex
+        state[job] = {'status': 'running', 'stage': f'Compiling {len(clip_ids)} clips…', 'progress': 0.2}
+
+        def work():
+            try:
+                res = build_compilation(data, clip_ids, title=title, probe_fn=probe)
+                state[job] = {'status': 'done', 'stage': 'Compilation ready', 'progress': 1.0, **res}
+            except Exception as e:
+                state[job] = {'status': 'error', 'error': str(e)}
+
+        threading.Thread(target=work, daemon=True).start()
+        return {'job': job}

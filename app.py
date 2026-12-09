@@ -1051,7 +1051,7 @@ def runtime():
 from reedit import attach as attach_reedit
 attach_reedit(app,DATA,state,probe,export,app.neon['save'])
 import monetize
-monetize.attach(app,DATA)
+monetize.attach(app,DATA,state,probe)
 
 import bundles
 import editor_export;editor_export.attach(app,DATA,probe)

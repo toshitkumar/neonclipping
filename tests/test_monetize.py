@@ -101,6 +101,15 @@ class MediaKitProfilesAndAB(unittest.TestCase):
         self.assertEqual(len(titles), 3)
         self.assertEqual(len({t.lower() for t in titles}), 3)
 
+    def test_format_chapters_and_compilation_validation(self):
+        ch = monetize.format_chapters([
+            {'title': 'Opening Clutch', 'duration': 45.0},
+            {'title': 'Final Boss', 'duration': 30.0},
+        ])
+        self.assertEqual(ch, '0:00 Opening Clutch\n0:45 Final Boss')
+        with self.assertRaises(ValueError):
+            monetize.build_compilation(self.data, ['onlyone'])
+
 
 if __name__ == '__main__':
     unittest.main()
