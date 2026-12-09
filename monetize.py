@@ -171,7 +171,96 @@ def sync_youtube_performance(data):
     return {'synced': count, 'summary': latest_summary}
 
 
+def _profiles_file(data):
+    return Path(data) / 'preferences' / 'profiles.json'
+
+
+def list_profiles(data):
+    try:
+        raw = json.loads(_profiles_file(data).read_text(encoding='utf-8'))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_profile(data, name, settings):
+    clean_name = ' '.join(str(name or '').split())[:40]
+    if not clean_name:
+        raise ValueError('Enter a profile name.')
+    if not isinstance(settings, dict):
+        raise ValueError('Profile settings must be an object.')
+    profiles = list_profiles(data)
+    allowed_keys = ('layout', 'aspect', 'resolution', 'fps', 'top', 'caption_style', 'language', 'monetize')
+    profiles[clean_name] = {k: settings[k] for k in allowed_keys if k in settings}
+    fp = _profiles_file(data)
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    fp.write_text(json.dumps(profiles, indent=2), encoding='utf-8')
+    return {'name': clean_name, 'profiles': profiles}
+
+
+def delete_profile(data, name):
+    profiles = list_profiles(data)
+    profiles.pop(name, None)
+    fp = _profiles_file(data)
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    fp.write_text(json.dumps(profiles, indent=2), encoding='utf-8')
+    return {'profiles': profiles}
+
+
+def build_media_kit(data, channel_name=''):
+    """Build a sponsor media kit and suggested rate card from synced YouTube analytics & local library."""
+    import learn
+    data = Path(data)
+    cfg = read(data)
+    rows = [r for r in learn.ratings(data) if r.get('source') == 'youtube_analytics']
+    clips_total = len(list(data.glob('*.json')))
+    views = [int(r.get('views') or 0) for r in rows]
+    total_views = sum(views)
+    avg_views = round(total_views / len(views)) if views else 0
+    low_rate = max(50, round((avg_views / 1000.0) * 15 / 10) * 10) if avg_views else 50
+    high_rate = max(low_rate + 25, round((avg_views / 1000.0) * 35 / 10) * 10) if avg_views else 150
+    return {
+        'channel_name': str(channel_name or '').strip() or 'Creator Channel',
+        'exported_clips': clips_total,
+        'tracked_youtube_shorts': len(rows),
+        'total_tracked_views': total_views,
+        'avg_views_per_short': avg_views,
+        'suggested_sponsor_rate_usd': {'min': low_rate, 'max': high_rate},
+        'affiliate_links': cfg.get('affiliate_links') or [],
+        'sponsor_disclosure': cfg.get('sponsor_disclosure') or '',
+    }
+
+
+def media_kit_html(kit):
+    from html import escape
+    links_html = ''.join(
+        f"<li><b>{escape(x.get('label', 'Link'))}</b>: <a href=\"{escape(x.get('url', '#'))}\">{escape(x.get('url', ''))}</a></li>"
+        for x in (kit.get('affiliate_links') or [])
+    ) or '<li>No affiliate links configured yet.</li>'
+    rate = kit.get('suggested_sponsor_rate_usd') or {'min': 50, 'max': 150}
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{escape(kit['channel_name'])} — Media Kit</title>
+<style>body{{font-family:system-ui,sans-serif;background:#0e0d14;color:#f4f2ff;max-width:720px;margin:40px auto;padding:24px}}
+.card{{background:#181624;border:1px solid #2e2a45;border-radius:14px;padding:20px;margin:16px 0}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}
+.stat{{background:#110f1a;padding:14px;border-radius:10px}} .stat b{{display:block;font-size:24px;color:#9d7bff}}
+a{{color:#8ee8ff}}</style></head><body>
+<h1>{escape(kit['channel_name'])} — Sponsor Media Kit</h1>
+<div class="grid">
+  <div class="stat"><b>{kit['exported_clips']}</b><span>Clips Produced</span></div>
+  <div class="stat"><b>{kit['tracked_youtube_shorts']}</b><span>Tracked Shorts</span></div>
+  <div class="stat"><b>{kit['total_tracked_views']:,}</b><span>Tracked Views</span></div>
+  <div class="stat"><b>{kit['avg_views_per_short']:,}</b><span>Avg Views / Short</span></div>
+</div>
+<div class="card"><h2>Suggested Sponsor Integration Rate</h2>
+<p><b>${rate['min']} – ${rate['max']} USD</b> per dedicated Short / pinned-link integration (based on $15–$35 CPM).</p></div>
+<div class="card"><h2>Active Affiliate &amp; Partner Links</h2><ul>{links_html}</ul></div>
+</body></html>"""
+
+
 def attach(app, data):
+    from fastapi.responses import FileResponse, HTMLResponse
+
     @app.get('/monetize/settings')
     def monetize_get():
         return read(data)
@@ -193,3 +282,53 @@ def attach(app, data):
             return sync_youtube_performance(data)
         except Exception as e:
             raise HTTPException(400, str(e))
+
+    @app.get('/monetize/media-kit')
+    def monetize_media_kit(channel: str = ''):
+        return build_media_kit(data, channel_name=channel)
+
+    @app.get('/monetize/media-kit/html', response_class=HTMLResponse)
+    def monetize_media_kit_html(channel: str = ''):
+        return HTMLResponse(media_kit_html(build_media_kit(data, channel_name=channel)))
+
+    @app.post('/monetize/ab-variants')
+    def monetize_ab_variants(b: dict):
+        import cover
+        job = str(b.get('job') or '').strip()
+        titles = cover.ab_titles(b.get('title', ''), b.get('hook', ''))
+        variants = []
+        for idx, t in enumerate(titles):
+            item = {'index': idx, 'title': t, 'cover_url': f'/cover/{job}/{idx}' if job and job.isalnum() else None}
+            variants.append(item)
+        return {'variants': variants}
+
+    @app.get('/cover/{job}/{variant}')
+    def cover_variant(job: str, variant: int):
+        import cover
+        if not job.isalnum() or variant not in (0, 1, 2):
+            raise HTTPException(404)
+        rec = Path(data) / f'{job}.json'
+        info = json.loads(rec.read_text(encoding='utf-8')) if rec.is_file() else {}
+        settings = info.get('settings') or {}
+        titles = cover.ab_titles(settings.get('title', ''), settings.get('hook', ''))
+        title = titles[variant] if variant < len(titles) else (settings.get('title') or '')
+        try:
+            out = cover.make_variant(data, job, variant, title=title, hook_visible=cover.hook_until(settings))
+        except FileNotFoundError:
+            raise HTTPException(404)
+        return FileResponse(out, media_type='image/jpeg', filename=f'neonclipping-cover-{job}-v{variant + 1}.jpg')
+
+    @app.get('/profiles')
+    def profiles_get():
+        return {'profiles': list_profiles(data)}
+
+    @app.post('/profiles')
+    def profiles_post(b: dict):
+        try:
+            return save_profile(data, b.get('name', ''), b.get('settings') or {})
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.delete('/profiles/{name}')
+    def profiles_delete(name: str):
+        return delete_profile(data, name)

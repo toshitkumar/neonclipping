@@ -72,5 +72,35 @@ class AnalyticsSync(unittest.TestCase):
             self.assertEqual(res2['synced'], 0)
 
 
+class MediaKitProfilesAndAB(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_media_kit_and_html(self):
+        kit = monetize.build_media_kit(self.data, channel_name='Toshit Gaming')
+        self.assertEqual(kit['channel_name'], 'Toshit Gaming')
+        self.assertGreaterEqual(kit['suggested_sponsor_rate_usd']['min'], 50)
+        html = monetize.media_kit_html(kit)
+        self.assertIn('Toshit Gaming', html)
+        self.assertIn('Suggested Sponsor Integration Rate', html)
+
+    def test_channel_profiles_crud(self):
+        saved = monetize.save_profile(self.data, 'Tech Shorts', {'layout': 'blur', 'fps': 60})
+        self.assertIn('Tech Shorts', saved['profiles'])
+        self.assertEqual(monetize.list_profiles(self.data)['Tech Shorts']['fps'], 60)
+        deleted = monetize.delete_profile(self.data, 'Tech Shorts')
+        self.assertNotIn('Tech Shorts', deleted['profiles'])
+
+    def test_ab_titles_returns_distinct_options(self):
+        import cover
+        titles = cover.ab_titles('Insane Clutch', 'Watch the final second')
+        self.assertEqual(len(titles), 3)
+        self.assertEqual(len({t.lower() for t in titles}), 3)
+
+
 if __name__ == '__main__':
     unittest.main()
